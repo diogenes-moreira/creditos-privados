@@ -111,21 +111,25 @@ func (r RUVRancher) ReportedCycles() int {
 	return len(seen)
 }
 
-// CycleHerd sums the herds of the predios recorded in one vaccination cycle,
-// each predio once, and reports whether any predio was recorded in it.
-// Predios whose latest record is from another cycle are left out: the tiers
-// measure the herd as vaccinated in that cycle, not the last known one.
-func (r RUVRancher) CycleHerd(c model.VaccinationCycle) (model.Herd, bool) {
+// CycleHerd sums the herds of the predios vaccinated in the given cycle or a
+// later one, each predio at its latest record, and reports whether any
+// predio qualified. The cycle is a minimum, not an exact match: once a cycle
+// closes the registry may return only each predio's newest record (FEDEGÁN's
+// sagarisvc service, 2026-12-01, answers with 2026-2 alone), and a rancher
+// who already vaccinated in the next cycle is still current. Predios whose
+// latest record is older are left out: the tiers measure the herd as
+// vaccinated, not the last known one.
+func (r RUVRancher) CycleHerd(since model.VaccinationCycle) (model.Herd, bool) {
 	var herd model.Herd
-	seen := map[string]bool{}
-	for _, h := range r.Holdings {
-		if h.Year != c.Year || h.Cycle != c.Cycle || seen[h.Code] {
+	found := false
+	for _, h := range r.LatestHoldings() {
+		if h.Year < since.Year || (h.Year == since.Year && h.Cycle < since.Cycle) {
 			continue
 		}
-		seen[h.Code] = true
+		found = true
 		herd.Add(h.Herd)
 	}
-	return herd, len(seen) > 0
+	return herd, found
 }
 
 // OwnsAHolding reports whether any record, of any predio and cycle, names the
