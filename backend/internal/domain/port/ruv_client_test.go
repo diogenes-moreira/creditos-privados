@@ -44,6 +44,29 @@ func TestCycleHerdSumsThePrediosOfThatCycleOnce(t *testing.T) {
 	assert.False(t, found)
 }
 
+func TestCycleHerdCountsPrediosVaccinatedInALaterCycle(t *testing.T) {
+	r := port.RUVRancher{Holdings: []port.RUVHolding{
+		// The registry may return only the newest record of a predio.
+		{Code: "A", Year: 2026, Cycle: 2, Herd: model.Herd{MalesOver3Years: 30}},
+		// A predio with both cycles counts once, at its latest.
+		{Code: "B", Year: 2026, Cycle: 1, Herd: model.Herd{Females3To5Years: 99}},
+		{Code: "B", Year: 2026, Cycle: 2, Herd: model.Herd{Females3To5Years: 10}},
+		{Code: "C", Year: 2026, Cycle: 1, Herd: model.Herd{Females3To5Years: 5}},
+		{Code: "D", Year: 2025, Cycle: 2, Herd: model.Herd{Females3To5Years: 400}},
+	}}
+
+	herd, found := r.CycleHerd(model.VaccinationCycle{Year: 2026, Cycle: 1})
+	assert.True(t, found)
+	assert.Equal(t, 45, herd.Classify().Total, "A (2026-2) + B at 2026-2 + C (2026-1); D is older")
+
+	herd, found = r.CycleHerd(model.VaccinationCycle{Year: 2026, Cycle: 2})
+	assert.True(t, found)
+	assert.Equal(t, 40, herd.Classify().Total)
+
+	_, found = r.CycleHerd(model.VaccinationCycle{Year: 2027, Cycle: 1})
+	assert.False(t, found)
+}
+
 func TestOwnsAHoldingReadsPropietario(t *testing.T) {
 	rancher := func(owners ...string) port.RUVRancher {
 		r := port.RUVRancher{NationalID: "17788090", Name: "JOSÉ  PÉREZ GÓMEZ"}
