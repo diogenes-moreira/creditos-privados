@@ -1,5 +1,5 @@
 ---
-import { contact, whatsappLink } from "../site";
+import { contact, tracking, whatsappLink } from "../site";
 
 interface Props {
   title: string;
@@ -9,6 +9,8 @@ interface Props {
 const { title, description } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site).toString();
 const year = new Date().getFullYear();
+const { metaPixelId, googleTagIds, googleAdsLeadConversion } = tracking;
+const hasTracking = Boolean(metaPixelId) || googleTagIds.length > 0;
 ---
 
 <!doctype html>
@@ -19,6 +21,7 @@ const year = new Date().getFullYear();
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/brand/cuppogan-sun.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#06673D" />
@@ -38,9 +41,68 @@ const year = new Date().getFullYear();
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+
+    {
+      googleTagIds.length > 0 && (
+        <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${googleTagIds[0]}`} />
+      )
+    }
+    {
+      googleTagIds.length > 0 && (
+        <script is:inline define:vars={{ googleTagIds }}>
+          window.dataLayer = window.dataLayer || [];
+          window.gtag = function () {
+            dataLayer.push(arguments);
+          };
+          gtag("js", new Date());
+          googleTagIds.forEach((id) => gtag("config", id));
+        </script>
+      )
+    }
+    {
+      metaPixelId && (
+        <script is:inline define:vars={{ metaPixelId }}>
+          !(function (f, b, e, v, n, t, s) {
+            if (f.fbq) return;
+            n = f.fbq = function () {
+              n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
+            };
+            if (!f._fbq) f._fbq = n;
+            n.push = n;
+            n.loaded = !0;
+            n.version = "2.0";
+            n.queue = [];
+            t = b.createElement(e);
+            t.async = !0;
+            t.src = v;
+            s = b.getElementsByTagName(e)[0];
+            s.parentNode.insertBefore(t, s);
+          })(window, document, "script", "https://connect.facebook.net/en_US/fbevents.js");
+          fbq("init", metaPixelId);
+          fbq("track", "PageView");
+        </script>
+      )
+    }
+    {
+      hasTracking && (
+        <script is:inline define:vars={{ googleAdsLeadConversion }}>
+          // A tap on any WhatsApp button is the lead: report it to Meta and Google.
+          document.addEventListener("click", (event) => {
+            const link = event.target.closest && event.target.closest('a[href^="https://wa.me/"]');
+            if (!link) return;
+            const placement = link.dataset.placement || "page";
+            if (window.fbq) fbq("track", "Contact", { content_name: placement });
+            if (window.gtag) {
+              gtag("event", "generate_lead", { method: "whatsapp", placement });
+              if (googleAdsLeadConversion) gtag("event", "conversion", { send_to: googleAdsLeadConversion });
+            }
+          });
+        </script>
+      )
+    }
   </head>
   <body>
     <a class="skip" href="#contenido">Ir al contenido</a>
@@ -48,14 +110,14 @@ const year = new Date().getFullYear();
     <header class="site-header">
       <div class="container header-row">
         <a href="/" class="logo" aria-label="CuppoGan, inicio">
-          <img src="/brand/cuppogan-logo.png" alt="CuppoGan" width="150" height="49" />
+          <img src="/brand/cuppogan-logo-color.svg" alt="CuppoGan" width="150" height="40" />
         </a>
         <nav aria-label="Principal" class="nav">
           <a href="/#como-funciona">Cómo funciona</a>
           <a href="/#requisitos">Requisitos</a>
           <a href="/#preguntas">Preguntas</a>
         </nav>
-        <a class="btn btn-primary btn-sm" href={whatsappLink()} rel="noopener"
+        <a class="btn btn-primary btn-sm" href={whatsappLink()} rel="noopener" data-placement="header"
           ><span class="long">Escribir por </span>WhatsApp</a
         >
       </div>
@@ -68,7 +130,7 @@ const year = new Date().getFullYear();
     <footer class="site-footer">
       <div class="container footer-grid">
         <div>
-          <img src="/brand/cuppogan-logo.png" alt="CuppoGan" width="140" height="46" class="footer-logo" />
+          <img src="/brand/cuppogan-logo-color.svg" alt="CuppoGan" width="160" height="43" class="footer-logo" />
           <p class="muted footer-about">
             Programa de compra de insumos ganaderos a plazos en TVGAN, promovido por FEDEGÁN, con la tecnología de
             evaluación Cuppo.
@@ -78,7 +140,7 @@ const year = new Date().getFullYear();
           <h2 class="footer-title">Contacto</h2>
           <ul class="footer-list">
             <li><a href={`mailto:${contact.email}`}>{contact.email}</a></li>
-            <li>WhatsApp oficial: <a href={whatsappLink()} rel="noopener">{contact.whatsappDisplay}</a></li>
+            <li>WhatsApp oficial: <a href={whatsappLink()} rel="noopener" data-placement="footer">{contact.whatsappDisplay}</a></li>
             <li>{contact.address}</li>
           </ul>
         </div>
@@ -101,16 +163,21 @@ const year = new Date().getFullYear();
 
 <style is:global>
   :root {
+    /* cuppogan.com wordmark colors in the TVGAN family look. */
     --deep: #06673d;
-    --deep-dark: #044b2c;
-    --mid: #267e37;
-    --growth: #398e33;
-    --graphite: #2d3131;
-    --muted: #5c6160;
-    --cream: #f4f2eb;
-    --mint: #e4efe0;
-    --line: rgba(45, 49, 49, 0.14);
-    --gradient: linear-gradient(90deg, #06673d 0%, #398e33 100%);
+    --deep-dark: #04502f;
+    --grass: #539021;
+    --grass-dark: #44771b;
+    --sun: #ffc700;
+    --sun-dark: #f2b900;
+    --sun-soft: #fff3c2;
+    --lime: #74c92e;
+    --earth: #3d1512;
+    --ink: #22201c;
+    --graphite: var(--ink);
+    --muted: #6b665c;
+    --cream: #f7f5ef;
+    --line: rgba(34, 32, 28, 0.12);
     --measure: 64ch;
   }
   *,
@@ -129,24 +196,23 @@ const year = new Date().getFullYear();
   }
   body {
     margin: 0;
-    font-family: Inter, Arial, sans-serif;
+    font-family: Montserrat, Arial, sans-serif;
     font-size: 1.0625rem;
-    color: var(--graphite);
+    color: var(--ink);
     background: #fff;
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
-    font-feature-settings: "cv11", "ss01";
   }
   img {
     max-width: 100%;
     height: auto;
   }
   a {
-    color: var(--deep);
+    color: var(--grass-dark);
     text-underline-offset: 3px;
   }
   :focus-visible {
-    outline: 3px solid var(--growth);
+    outline: 3px solid var(--sun);
     outline-offset: 3px;
     border-radius: 4px;
   }
@@ -171,6 +237,7 @@ const year = new Date().getFullYear();
     padding: 8px 12px;
   }
 
+  /* TVGAN's call to action: sun-yellow button with dark text. */
   .btn {
     display: inline-flex;
     align-items: center;
@@ -178,25 +245,30 @@ const year = new Date().getFullYear();
     gap: 10px;
     font-weight: 700;
     text-decoration: none;
-    border-radius: 10px;
+    border-radius: 8px;
     padding: 15px 24px;
     font-size: 1rem;
     line-height: 1.2;
-    transition: background-color 0.15s;
+    transition:
+      background-color 0.15s,
+      transform 0.15s;
   }
   .btn-primary {
-    background: var(--deep);
-    color: #fff;
+    background: var(--sun);
+    color: var(--ink);
   }
   .btn-primary:hover {
-    background: var(--deep-dark);
+    background: var(--sun-dark);
   }
-  .btn-light {
-    background: #fff;
-    color: var(--deep);
+  .btn-primary:active {
+    transform: translateY(1px);
   }
-  .btn-light:hover {
-    background: var(--cream);
+  .btn-outline {
+    border: 1.5px solid rgba(255, 255, 255, 0.75);
+    color: #fff;
+  }
+  .btn-outline:hover {
+    background: rgba(255, 255, 255, 0.1);
   }
   .btn-sm {
     padding: 10px 16px;
@@ -207,14 +279,14 @@ const year = new Date().getFullYear();
     position: sticky;
     top: 0;
     z-index: 50;
-    background: rgba(255, 255, 255, 0.97);
-    border-bottom: 1px solid var(--line);
+    background: var(--deep);
+    border-bottom: 4px solid var(--grass);
   }
   .header-row {
     display: flex;
     align-items: center;
     gap: 28px;
-    height: 70px;
+    height: 74px;
   }
   .logo img {
     display: block;
@@ -227,13 +299,15 @@ const year = new Date().getFullYear();
     margin-left: auto;
   }
   .nav a {
-    color: var(--graphite);
+    color: #fff;
     text-decoration: none;
-    font-weight: 500;
+    font-weight: 600;
     font-size: 0.95rem;
+    padding: 6px 0;
+    border-bottom: 3px solid transparent;
   }
   .nav a:hover {
-    color: var(--deep);
+    border-bottom-color: var(--sun);
   }
   @media (max-width: 820px) {
     .nav {
@@ -246,14 +320,18 @@ const year = new Date().getFullYear();
       display: none;
     }
     .logo img {
-      width: 124px;
+      width: 128px;
     }
   }
 
   .site-footer {
-    background: var(--cream);
+    background: var(--deep-dark);
+    color: rgba(255, 255, 255, 0.82);
     padding: 56px 0 28px;
     font-size: 0.93rem;
+  }
+  .site-footer a {
+    color: #fff;
   }
   .footer-grid {
     display: grid;
@@ -261,14 +339,16 @@ const year = new Date().getFullYear();
     gap: 40px;
   }
   .footer-logo {
-    width: 140px;
+    width: 160px;
   }
   .footer-about {
     max-width: 36ch;
+    color: rgba(255, 255, 255, 0.75);
   }
   .footer-title {
     font-size: 0.95rem;
     font-weight: 700;
+    color: var(--sun);
     margin: 0 0 12px;
   }
   .footer-list {
@@ -278,9 +358,6 @@ const year = new Date().getFullYear();
     display: grid;
     gap: 8px;
   }
-  .footer-list a {
-    color: var(--graphite);
-  }
   .footer-bottom {
     display: flex;
     flex-wrap: wrap;
@@ -288,8 +365,8 @@ const year = new Date().getFullYear();
     gap: 8px;
     margin-top: 40px;
     padding-top: 20px;
-    border-top: 1px solid var(--line);
-    color: var(--muted);
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    color: rgba(255, 255, 255, 0.65);
     font-size: 0.85rem;
   }
   @media (max-width: 760px) {
