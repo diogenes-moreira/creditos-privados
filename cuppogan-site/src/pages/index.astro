@@ -2,10 +2,43 @@
 import Base from "../layouts/Base.astro";
 import { contact, whatsappLink } from "../site";
 
-// Everything on this page must stay within what the Terms (v1.0) allow it to
-// say: no amounts, rates or terms of any cupo, which are only informed
-// personally over WhatsApp before each purchase (Terms §3 and §7). The hero
-// conversation is an example and says so.
+// The Terms (v1.0, §3 and §7) say the conditions of each cupo and purchase are
+// only informed personally over WhatsApp before each purchase. The hero
+// conversation and the purchase example below are illustrations and say so.
+
+/**
+ * Example purchase with a real TVGAN product, worked out the way the platform
+ * does it: the CuppoGan payment term is 3 equal installments at 30, 60 and 90
+ * days from delivery, and the installment is the one whose present value at
+ * the program's rate equals the cash price (see the backend's
+ * livestock_invoice_loan.go). Update the price and the date it was checked
+ * together.
+ */
+const example = {
+  product: "Alambre de púas híbrido calibre 12 (3.0 mm), rollo x 400 m",
+  url: "https://www.tvgan.com.co/shop/mersatex-24-alambre-de-puas-hibrido-calibre-12-3-0-mm-rollo-x-400-mts-7501",
+  image: "/ejemplo/alambre-puas-hibrido.webp",
+  unitPrice: 286117,
+  quantity: 5,
+  rateTEA: 26.01,
+  installments: 3,
+  priceCheckedOn: "2 de diciembre de 2026",
+};
+const cashPrice = example.unitPrice * example.quantity;
+const monthlyRate = Math.pow(1 + example.rateTEA / 100, 1 / 12) - 1;
+const installment = Math.round(
+  (cashPrice * monthlyRate) / (1 - Math.pow(1 + monthlyRate, -example.installments)),
+);
+const creditPrice = installment * example.installments;
+const financeCharge = creditPrice - cashPrice;
+const cop = (n: number) =>
+  new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(n);
+const pct = (n: number) => n.toLocaleString("es-CO", { maximumFractionDigits: 2 });
+const schedule = Array.from({ length: example.installments }, (_, i) => ({
+  n: i + 1,
+  days: (i + 1) * 30,
+  amount: installment,
+}));
 
 const chat = [
   { from: "me", text: "Hola, quiero activar mi beneficio CuppoGan" },
@@ -201,7 +234,64 @@ const faqs = [
     </div>
   </section>
 
-  <section id="requisitos" class="band band-cream">
+  <section id="ejemplo" class="band band-cream">
+    <div class="container">
+      <h2>Así se ve una compra a plazos</h2>
+      <p class="muted measure">
+        Un ejemplo con un insumo real de la tienda de TVGAN: cinco rollos de alambre de púas para cercar un potrero.
+      </p>
+
+      <div class="example">
+        <a class="example-product" href={example.url} rel="noopener">
+          <img src={example.image} alt={example.product} width="320" height="320" loading="lazy" />
+          <span class="example-name">{example.product}</span>
+          <span class="example-unit">{cop(example.unitPrice)} c/u en tvgan.com.co</span>
+        </a>
+
+        <div class="example-figures">
+          <dl class="example-summary">
+            <div>
+              <dt>Precio de contado ({example.quantity} rollos)</dt>
+              <dd>{cop(cashPrice)}</dd>
+            </div>
+            <div>
+              <dt>Cargo financiero</dt>
+              <dd>{cop(financeCharge)}</dd>
+            </div>
+            <div class="total">
+              <dt>Precio a plazos</dt>
+              <dd>{cop(creditPrice)}</dd>
+            </div>
+          </dl>
+
+          <h3 class="example-subtitle">Sus pagos</h3>
+          <ol class="example-schedule">
+            {
+              schedule.map((c) => (
+                <li>
+                  <span class="cuota-n">Cuota {c.n}</span>
+                  <span class="cuota-when">a los {c.days} días de la entrega</span>
+                  <strong>{cop(c.amount)}</strong>
+                </li>
+              ))
+            }
+          </ol>
+          <p class="example-rate">
+            Tasa efectiva anual del cargo financiero: <strong>{pct(example.rateTEA)} %</strong>, por debajo de la tasa de
+            usura vigente.
+          </p>
+        </div>
+      </div>
+
+      <p class="example-legal">
+        Ejemplo ilustrativo con el precio publicado en tvgan.com.co el {example.priceCheckedOn}. Los precios pueden
+        cambiar. Las condiciones de su compra (precio, plazo, cuotas y tasa) se le informan por escrito antes de que
+        usted la confirme, y pueden ser distintas a las de este ejemplo. Esta página no constituye oferta ni cotización.
+      </p>
+    </div>
+  </section>
+
+  <section id="requisitos" class="band">
     <div class="container two-col">
       <div>
         <h2>Quién puede acceder</h2>
@@ -733,6 +823,162 @@ const faqs = [
   .hero :focus-visible,
   .band-earth :focus-visible {
     outline-color: #fff;
+  }
+
+  /* Example purchase: a TVGAN product card next to the payment schedule. */
+  .example {
+    display: grid;
+    grid-template-columns: 4fr 7fr;
+    gap: 24px;
+    margin-top: 40px;
+    align-items: stretch;
+  }
+  .example-product {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .example-product img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: contain;
+    margin-bottom: 10px;
+  }
+  .example-name {
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .example-unit {
+    color: var(--grass-dark);
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+  .example-product:hover .example-name {
+    text-decoration: underline;
+  }
+  .example-figures {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-top: 5px solid var(--grass);
+    border-radius: 14px;
+    padding: 28px;
+  }
+  .example-summary {
+    margin: 0;
+    display: grid;
+    gap: 0;
+  }
+  .example-summary div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .example-summary dt {
+    color: var(--muted);
+  }
+  .example-summary dd {
+    margin: 0;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .example-summary .total {
+    border-bottom: none;
+  }
+  .example-summary .total dt {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .example-summary .total dd {
+    font-size: 1.2rem;
+  }
+  .example-subtitle {
+    margin: 24px 0 12px;
+  }
+  .example-schedule {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  .example-schedule li {
+    display: grid;
+    gap: 2px;
+    background: var(--sun-soft);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .cuota-n {
+    font-weight: 700;
+    font-size: 0.9rem;
+  }
+  .cuota-when {
+    color: var(--muted);
+    font-size: 0.82rem;
+    line-height: 1.3;
+  }
+  .example-schedule strong {
+    font-size: 1.15rem;
+    margin-top: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .example-rate {
+    margin: 18px 0 0;
+    font-size: 0.92rem;
+    color: var(--muted);
+  }
+  .example-rate strong {
+    color: var(--ink);
+  }
+  .example-legal {
+    margin: 20px 0 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+    max-width: 90ch;
+  }
+  @media (max-width: 920px) {
+    .example {
+      grid-template-columns: 1fr;
+    }
+    .example-product {
+      grid-template-columns: 96px 1fr;
+      align-items: center;
+      column-gap: 16px;
+    }
+    .example-product img {
+      grid-row: span 2;
+      margin: 0;
+    }
+  }
+  @media (max-width: 600px) {
+    .example-figures {
+      padding: 20px;
+    }
+    .example-schedule {
+      grid-template-columns: 1fr;
+    }
+    .example-schedule li {
+      grid-template-columns: 1fr auto;
+      align-items: center;
+    }
+    .cuota-n,
+    .cuota-when {
+      grid-column: 1;
+    }
+    .example-schedule strong {
+      grid-row: 1 / span 2;
+      grid-column: 2;
+      margin: 0;
+    }
   }
 
   @media (max-width: 920px) {
