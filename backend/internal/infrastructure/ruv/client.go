@@ -31,7 +31,7 @@ const (
 // the provider's contract, not a choice here; it is worth raising with Fedegán
 // before this carries production volume.
 type Config struct {
-	// BaseURL is the service root, e.g. http://190.145.9.75:8185
+	// BaseURL is the service root, e.g. https://sagarisvc.fedegan-fng.org.co
 	BaseURL      string
 	ClientID     string
 	ClientSecret string
