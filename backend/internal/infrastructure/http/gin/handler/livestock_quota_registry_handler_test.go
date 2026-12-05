@@ -139,11 +139,11 @@ func TestPartnerRegistryQuotaGrantsTheTierMeasuredOnTheCurrentCycle(t *testing.T
 	assert.Equal(t, a.EngineQuota, saved.EngineQuota.StringFixed(2))
 }
 
-func TestPartnerRegistryQuotaReachesTierThreeWhenPropietarioNamesTheRancher(t *testing.T) {
+func TestPartnerRegistryQuotaReachesTierThreeWhenAPredioIsPropio(t *testing.T) {
 	repo := &memoryLivestockQuotaRepo{}
 	owned := caucaRancher()
 	// Only an old record of one predio says so: any record counts.
-	owned.Holdings[0].Owner = "Sí"
+	owned.Holdings[0].Owner = "Propio"
 	ruv := &fakeRUV{ranchers: map[string]*port.RUVRancher{"17788090": owned}}
 	resp := decodePartner(t, postRegistry(t, newRegistryRouter(repo, ruv), testServiceKey, map[string]any{"nationalId": "17788090"}))
 
@@ -221,8 +221,8 @@ func TestEngineTenureComesFromPropietario(t *testing.T) {
 		return resp, repo.saved[0]
 	}
 
-	leased, leasedRecord := assess("")
-	owned, ownedRecord := assess("GANADERO DE PRUEBA")
+	leased, leasedRecord := assess("Arrendado")
+	owned, ownedRecord := assess("Propio")
 
 	assert.Contains(t, leasedRecord.Applicant, `"Tenure":"Arrendada"`)
 	assert.Contains(t, ownedRecord.Applicant, `"Tenure":"Propia"`)

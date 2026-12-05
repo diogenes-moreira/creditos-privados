@@ -367,12 +367,24 @@ func (s *LivestockCreditPortfolioService) alignApprovedAmount(ctx context.Contex
 // none, on the line's credit line and rate. Failures are logged and retried on
 // the next sync: they never stop the sync.
 func (s *LivestockCreditPortfolioService) openInvoiceLoans(ctx context.Context, line *model.LivestockCreditLine) {
-	if !s.keepsLoans() || line.CreditLineID == nil || line.ClientID == nil {
+	if !s.keepsLoans() {
 		return
 	}
 	invoices, err := s.repo.ListInvoices(ctx, line.ID)
 	if err != nil {
 		log.Printf("Odoo sync: line %s: invoices not read to open loans: %v", line.ID, err)
+		return
+	}
+	if line.CreditLineID == nil || line.ClientID == nil {
+		// A line registered before activations enrolled the rancher: its
+		// invoices wait until the partner replays the activation. Said out
+		// loud, so a purchase never sits without its loan unnoticed.
+		for _, inv := range invoices {
+			if inv.LoanID == nil {
+				log.Printf("Odoo sync: line %s: invoice %s has no loan because the line has no client or credit line; replay its activation",
+					line.ID, inv.Number)
+			}
+		}
 		return
 	}
 	var creditLine *model.CreditLine
