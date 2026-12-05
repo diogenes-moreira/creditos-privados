@@ -11,6 +11,9 @@ import (
 // document it is queried by when no other type is given.
 const RUVIDTypeCedula = "CÉDULA DE CIUDADANÍA"
 
+// RUVIDTypeNIT is the registry's name for a company's NIT.
+const RUVIDTypeNIT = "NIT"
+
 // RUVHolding is one predio as the RUV reports it, already mapped onto the
 // domain's herd categories.
 type RUVHolding struct {

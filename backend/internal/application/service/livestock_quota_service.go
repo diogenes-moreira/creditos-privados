@@ -272,7 +272,10 @@ func (s *LivestockQuotaService) AssessFromRegistry(ctx context.Context, idType, 
 		return model.TierEvidence{
 			IDTypeKnown: true,
 			// The registry is queried by cédula when no type is given.
-			IsCedula:               strings.TrimSpace(idType) == "" || strings.EqualFold(strings.TrimSpace(idType), port.RUVIDTypeCedula),
+			// Cédula de ciudadanía, o NIT: desde 2026-12 el programa incluye predios a nombre de empresas, con los
+			// mismos escalones.
+			IsCedula: strings.TrimSpace(idType) == "" || strings.EqualFold(strings.TrimSpace(idType), port.RUVIDTypeCedula) ||
+				strings.EqualFold(strings.TrimSpace(idType), port.RUVIDTypeNIT),
 			CurrentCycle:           s.currentCycle,
 			CurrentCycleRegistered: registered,
 			VaccinatedHeads:        c.Total,
