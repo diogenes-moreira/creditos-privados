@@ -32,7 +32,7 @@ func TestOwnerTextAcceptsAnyJSONType(t *testing.T) {
 // TestFindByNationalIDDecodesPropietario serves the registry's two calls (token
 // and scoring) and checks that any propietario type decodes without failing.
 func TestFindByNationalIDDecodesPropietario(t *testing.T) {
-	records := []string{`null`, `true`, `"JOSÉ PÉREZ"`, `17788090`, `{"x":1}`}
+	records := []string{`null`, `true`, `"Arrendado"`, `"Propio"`, `17788090`, `{"x":1}`}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if !strings.Contains(r.URL.Path, "getRuvScoring") {
@@ -60,8 +60,8 @@ func TestFindByNationalIDDecodesPropietario(t *testing.T) {
 		assert.Equal(t, "JOSE PEREZ", h.Registrant)
 		assert.Equal(t, "17788090", h.RegistrantID)
 	}
-	assert.Equal(t, []string{"", "true", "JOSÉ PÉREZ", "17788090", ""}, owners)
-	assert.True(t, r.OwnsAHolding())
+	assert.Equal(t, []string{"", "true", "Arrendado", "Propio", "17788090", ""}, owners)
+	assert.True(t, r.OwnsAHolding(), "the predio said Propio")
 }
 
 func TestFindByNationalIDKeepsTheFirstContactGivenInAnyRecord(t *testing.T) {

@@ -3,7 +3,6 @@ package port
 import (
 	"context"
 	"strings"
-	"unicode"
 
 	"github.com/diogenes-moreira/creditos/backend/internal/domain/model"
 )
@@ -132,39 +131,22 @@ func (r RUVRancher) CycleHerd(since model.VaccinationCycle) (model.Herd, bool) {
 	return herd, found
 }
 
-// OwnsAHolding reports whether any record, of any predio and cycle, names the
-// rancher as owner. Its "propietario" counts when it is an affirmative ("si",
-// "sí", "true", in any case) or the rancher himself: the same name as the
-// record's "ganadero", or the same digits as his national ID. Anything else,
-// including empty, is not owned: over-granting is the more expensive mistake.
+// TenureOwned is the "propietario" value of a predio the rancher owns. Since
+// December 2026 the RUV fills the field with the tenure of the predio: Propio,
+// Arrendado, Poseedor, Tenedor, Territorio colectivo or Otro.
+const TenureOwned = "PROPIO"
+
+// OwnsAHolding reports whether any record, of any predio and cycle, says the
+// predio is the rancher's own ("propietario" = Propio, in any case or
+// accents). Every other tenure, and an empty field, is not owned:
+// over-granting is the more expensive mistake.
 func (r RUVRancher) OwnsAHolding() bool {
 	for _, h := range r.Holdings {
-		if ownerIsRancher(h.Owner, firstNonEmpty(h.Registrant, r.Name), firstNonEmpty(h.RegistrantID, r.NationalID)) {
+		if normalizeName(h.Owner) == TenureOwned {
 			return true
 		}
 	}
 	return false
-}
-
-func firstNonEmpty(a, b string) string {
-	if strings.TrimSpace(a) != "" {
-		return a
-	}
-	return b
-}
-
-func ownerIsRancher(owner, name, nationalID string) bool {
-	o := normalizeName(owner)
-	switch {
-	case o == "":
-		return false
-	case o == "SI" || o == "TRUE":
-		return true
-	case o == normalizeName(name):
-		return true
-	}
-	id := digitsOf(nationalID)
-	return id != "" && isIDLike(owner) && digitsOf(owner) == id
 }
 
 // accentFolder strips the accents Spanish names carry, after upper-casing.
@@ -177,32 +159,6 @@ var accentFolder = strings.NewReplacer(
 // same name typed two ways compares equal.
 func normalizeName(s string) string {
 	return accentFolder.Replace(strings.Join(strings.Fields(strings.ToUpper(s)), " "))
-}
-
-func digitsOf(s string) string {
-	var b strings.Builder
-	for _, c := range s {
-		if unicode.IsDigit(c) {
-			b.WriteRune(c)
-		}
-	}
-	return b.String()
-}
-
-// isIDLike is true for a document number written with separators
-// ("17.788.090"), so digits buried in a name or an address never match.
-func isIDLike(s string) bool {
-	hasDigit := false
-	for _, c := range s {
-		switch {
-		case unicode.IsDigit(c):
-			hasDigit = true
-		case c == '.' || c == ',' || c == '-' || unicode.IsSpace(c):
-		default:
-			return false
-		}
-	}
-	return hasDigit
 }
 
 // RUVClient reads Fedegán's vaccination registry.
