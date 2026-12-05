@@ -143,7 +143,9 @@ func DefaultQuotaTierPolicy() QuotaTierPolicy {
 // current cycle.
 type TierEvidence struct {
 	// IDTypeKnown is false when the caller sent no document type (a herd
-	// supplied by hand); the cédula filter is then skipped.
+	// supplied by hand); the document filter is then skipped. IsCedula is
+	// whether the document type is eligible: a cédula de ciudadanía or, since
+	// 2026-12, a company's NIT.
 	IDTypeKnown bool
 	IsCedula    bool
 	// CurrentCycle is the cycle measured; CurrentCycleRegistered is whether at

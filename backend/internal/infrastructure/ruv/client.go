@@ -20,7 +20,7 @@ import (
 const (
 	IDTypeCedula      = port.RUVIDTypeCedula
 	IDTypeExtranjeria = "CÉDULA DE EXTRANJERÍA"
-	IDTypeNIT         = "NIT"
+	IDTypeNIT         = port.RUVIDTypeNIT
 	IDTypePasaporte   = "PASAPORTE"
 )
 

@@ -267,7 +267,7 @@ func TestAdvisorLookupTakesTheNationalIDInTheBodyAndRecordsWhoAsked(t *testing.T
 	ruv := &fakeRUV{ranchers: map[string]*port.RUVRancher{"17788090": caucaRancher()}}
 	r := newAdvisorLookupRouter(repo, ruv)
 
-	raw, err := json.Marshal(map[string]any{"nationalId": " 17788090 ", "idType": "NIT"})
+	raw, err := json.Marshal(map[string]any{"nationalId": " 17788090 ", "idType": "CÉDULA DE EXTRANJERÍA"})
 	require.NoError(t, err)
 	req := httptest.NewRequest(http.MethodPost, "/admin/livestock-quotas/registry", bytes.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
@@ -275,11 +275,11 @@ func TestAdvisorLookupTakesTheNationalIDInTheBodyAndRecordsWhoAsked(t *testing.T
 	r.ServeHTTP(w, req)
 
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Equal(t, []string{"NIT|17788090"}, ruv.asked)
+	assert.Equal(t, []string{"CÉDULA DE EXTRANJERÍA|17788090"}, ruv.asked)
 	require.Len(t, repo.saved, 1)
 	assert.Equal(t, "asesor@example.com", repo.saved[0].RequestedBy)
 
-	// A NIT does not pass the tiers' entry filter.
+	// A cédula de extranjería does not pass the tiers' entry filter.
 	var resp dto.RegistryQuotaResponse
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	assert.Equal(t, "0.00", resp.Assessment.Quota)
@@ -288,6 +288,16 @@ func TestAdvisorLookupTakesTheNationalIDInTheBodyAndRecordsWhoAsked(t *testing.T
 	assert.Equal(t, []dto.QuotaTierReasonResponse{
 		{Scope: "entry", Requirement: "cedula", Required: "true", Actual: "false"},
 	}, resp.Assessment.Tier.Reasons)
+}
+
+func TestACompanysNITGetsTheSameTiers(t *testing.T) {
+	repo := &memoryLivestockQuotaRepo{}
+	ruv := &fakeRUV{ranchers: map[string]*port.RUVRancher{"900123456": caucaRancher()}}
+	resp := decodePartner(t, postRegistry(t, newRegistryRouter(repo, ruv), testServiceKey,
+		map[string]any{"nationalId": "900123456", "idType": "NIT"}))
+	require.NotNil(t, resp.Assessment.Tier)
+	assert.NotEqual(t, "notEligible", resp.Assessment.Tier.Code)
+	assert.Equal(t, []string{"NIT|900123456"}, ruv.asked)
 }
 
 func TestAdvisorLookupIsNotReachableByGet(t *testing.T) {
