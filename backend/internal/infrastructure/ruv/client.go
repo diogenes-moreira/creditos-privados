@@ -76,7 +76,24 @@ func (c *Client) accessToken(ctx context.Context) (string, error) {
 	if c.token != "" && time.Now().Before(c.tokenExpiry) {
 		return c.token, nil
 	}
+	token, ttl, err := c.requestToken(ctx)
+	if err != nil {
+		return "", err
+	}
+	// Refresh a minute early so a request never races the expiry.
+	c.token = token
+	c.tokenExpiry = time.Now().Add(ttl - time.Minute)
+	return c.token, nil
+}
 
+// Ping asks the registry for a new token, without using or replacing the
+// cached one, so it really reaches the service. It queries no national ID.
+func (c *Client) Ping(ctx context.Context) error {
+	_, _, err := c.requestToken(ctx)
+	return err
+}
+
+func (c *Client) requestToken(ctx context.Context) (string, time.Duration, error) {
 	form := url.Values{}
 	form.Set("grant_type", "password")
 	form.Set("username", c.cfg.Username)
@@ -87,20 +104,20 @@ func (c *Client) accessToken(ctx context.Context) (string, error) {
 	endpoint := strings.TrimRight(c.cfg.BaseURL, "/") + "/oauth/token"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
-		return "", fmt.Errorf("ruv: building token request: %w", err)
+		return "", 0, fmt.Errorf("ruv: building token request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.SetBasicAuth(c.cfg.ClientID, c.cfg.ClientSecret)
 
 	resp, err := c.client.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("ruv: requesting token: %w", err)
+		return "", 0, fmt.Errorf("ruv: requesting token: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		// Never echo the credentials in the error.
-		return "", fmt.Errorf("ruv: token endpoint returned %s", resp.Status)
+		return "", 0, fmt.Errorf("ruv: token endpoint returned %s", resp.Status)
 	}
 
 	var body struct {
@@ -109,20 +126,16 @@ func (c *Client) accessToken(ctx context.Context) (string, error) {
 		ExpiresIn   int    `json:"expires_in"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		return "", fmt.Errorf("ruv: decoding token: %w", err)
+		return "", 0, fmt.Errorf("ruv: decoding token: %w", err)
 	}
 	if body.AccessToken == "" {
-		return "", fmt.Errorf("ruv: token endpoint returned no access_token")
+		return "", 0, fmt.Errorf("ruv: token endpoint returned no access_token")
 	}
-
 	ttl := time.Duration(body.ExpiresIn) * time.Second
 	if ttl <= 0 {
 		ttl = 30 * time.Minute
 	}
-	// Refresh a minute early so a request never races the expiry.
-	c.token = body.AccessToken
-	c.tokenExpiry = time.Now().Add(ttl - time.Minute)
-	return c.token, nil
+	return body.AccessToken, ttl, nil
 }
 
 // scoringRecord is one predio as the service returns it. Counts arrive as JSON

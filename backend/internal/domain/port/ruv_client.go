@@ -174,3 +174,9 @@ type RUVClient interface {
 	// has no record for that id.
 	FindByNationalID(ctx context.Context, idType, id string) (*RUVRancher, error)
 }
+
+// RUVHealthChecker is a registry that can tell whether it answers, without
+// querying anyone's record. The live client implements it.
+type RUVHealthChecker interface {
+	Ping(ctx context.Context) error
+}
