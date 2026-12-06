@@ -61,6 +61,9 @@ export const brand = {
  */
 export const tracking = {
   metaPixelId: "",
-  googleTagIds: [] as string[],
+  // The Google tag of CuppoGan's Google Ads account (TechX), the one Google
+  // Ads hands out as container GTM-T8PTT7FL: that container only holds this
+  // destination.
+  googleTagIds: ["AW-18617987402"] as string[],
   googleAdsLeadConversion: "",
 };
