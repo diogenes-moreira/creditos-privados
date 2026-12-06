@@ -162,7 +162,16 @@ const trackingProviders = [googleTagIds.length > 0 && "Google", metaPixelId && "
             if (window.fbq) fbq("track", "Contact", { content_name: placement, variant });
             if (window.gtag) {
               gtag("event", "generate_lead", { method: "whatsapp", placement, variant });
-              if (googleAdsLeadConversion) gtag("event", "conversion", { send_to: googleAdsLeadConversion });
+              // The link opens WhatsApp in the same tab: a beacon survives the unload.
+              // Value and currency match the conversion action (COP 1 per lead).
+              if (googleAdsLeadConversion) {
+                gtag("event", "conversion", {
+                  send_to: googleAdsLeadConversion,
+                  value: 1.0,
+                  currency: "COP",
+                  transport_type: "beacon",
+                });
+              }
             }
           });
         </script>
