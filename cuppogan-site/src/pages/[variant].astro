@@ -1,0 +1,13 @@
+---
+// One copy of the landing per A/B test variant (/a, /b), for the ads.
+import Landing from "../components/Landing.astro";
+import { experiment, type VariantKey } from "../site";
+
+export function getStaticPaths() {
+  return Object.keys(experiment.variants).map((variant) => ({ params: { variant } }));
+}
+
+const variant = Astro.params.variant as VariantKey;
+---
+
+<Landing variant={variant} />

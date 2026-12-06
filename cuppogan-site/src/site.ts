@@ -6,8 +6,34 @@ export const contact = {
   address: "Calle 37 No. 14-31, Bogotá D.C.",
 };
 
-export const whatsappLink = (text = "Hola, quiero activar mi beneficio CuppoGan") =>
-  `https://wa.me/${contact.whatsappNumber}?text=${encodeURIComponent(text)}`;
+/**
+ * The A/B test of the landing page. Each variant is served at /<key> (/a, /b)
+ * with noindex, and the ads send their traffic there: Meta's A/B test or a
+ * Google Ads experiment splits it, one ad set or arm per URL. The home page
+ * (/) stays the control without a tag, for organic visits.
+ *
+ * A variant tags what it can measure: the WhatsApp message ends in "(A)" or
+ * "(B)", so the advisor knows where each rancher came from and activations
+ * can be compared, and the ad events (Contact, generate_lead, video) carry
+ * `variant`. Change one thing per test; to start a new one, rename it and
+ * edit the variants' options.
+ */
+export const experiment = {
+  name: "ejemplo-vs-video",
+  variants: {
+    a: { label: "Control: el video bajo el hero", exampleFirst: false },
+    b: { label: "El ejemplo de compra bajo el hero, antes del video", exampleFirst: true },
+  },
+} as const;
+export type VariantKey = keyof typeof experiment.variants;
+
+const greeting = "Hola, quiero activar mi beneficio CuppoGan";
+
+/** The WhatsApp link; on a variant, the message carries its code. */
+export const whatsappLink = (variant?: VariantKey) => {
+  const text = variant ? `${greeting} (${variant.toUpperCase()})` : greeting;
+  return `https://wa.me/${contact.whatsappNumber}?text=${encodeURIComponent(text)}`;
+};
 
 /**
  * Brand tokens: the cuppogan.com wordmark (yellow + lime on deep green) inside
