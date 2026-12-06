@@ -141,6 +141,8 @@ export interface Loan {
   numInstallments: number;
   amortizationType: string;
   status: string;
+  /** Mirrors a quota invoice in Odoo: managed from the CuppoGan portfolio. */
+  partnerManaged?: boolean;
   totalPaid: string;
   totalRemaining: string;
   disbursedAt?: string;

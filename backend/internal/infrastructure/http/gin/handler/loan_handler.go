@@ -302,6 +302,40 @@ func (h *LoanHandler) PrepayLoan(c *gin.Context) {
 	c.JSON(http.StatusOK, dto.ToLoanResponse(loan))
 }
 
+// ListLoans godoc
+// @Summary List loans
+// @Description The back office's list of loans, newest first, optionally filtered by status
+// @Tags Loans
+// @Produce json
+// @Param status query string false "Comma-separated statuses (quoted, pending, approved, active, completed, cancelled, defaulted); empty lists all"
+// @Param offset query int false "Pagination offset" default(0)
+// @Param limit query int false "Pagination limit (max 100)" default(20)
+// @Success 200 {object} dto.PaginatedResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Security BearerAuth
+// @Router /admin/loans [get]
+func (h *LoanHandler) ListLoans(c *gin.Context) {
+	var req dto.PaginationRequest
+	_ = c.ShouldBindQuery(&req)
+	statuses, err := model.ParseLoanStatuses(c.Query("status"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: err.Error()})
+		return
+	}
+	loans, total, err := h.creditService.ListLoans(c.Request.Context(), statuses, req.Offset, req.Limit)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: err.Error()})
+		return
+	}
+	// Echo the page the service used (it bounds offset and limit).
+	offset, limit := max(req.Offset, 0), req.Limit
+	if limit <= 0 {
+		limit = 20
+	}
+	c.JSON(http.StatusOK, dto.PaginatedResponse{Data: dto.ToLoanResponses(loans), Total: total, Offset: offset, Limit: min(limit, 100)})
+}
+
 // GetPendingLoans godoc
 // @Summary List pending loans
 // @Description Returns a paginated list of loans awaiting approval

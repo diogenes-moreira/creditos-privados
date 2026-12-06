@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueries, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import {
   Box,
   Typography,
@@ -17,6 +17,9 @@ import {
   List,
   ListItemButton,
   ListItemText,
+  Tabs,
+  Tab,
+  Tooltip,
 } from "@mui/material";
 import {
   Check as ApproveIcon,
@@ -29,7 +32,7 @@ import {
 } from "@mui/icons-material";
 import { format } from "date-fns";
 import {
-  adminGetPendingLoans,
+  adminListLoans,
   adminApproveLoan,
   adminDisburseLoan,
   adminCancelLoan,
@@ -50,6 +53,15 @@ import { amortizationLabel, type AmortizationType } from "../../utils/amortizati
 
 type ActionType = "approve" | "disburse" | "cancel" | "prepay";
 
+// The list's tabs: each one a set of loan statuses ("" is every loan).
+const LOAN_TABS = [
+  { key: "pending", statuses: "pending,approved" },
+  { key: "active", statuses: "active,defaulted" },
+  { key: "closed", statuses: "completed,cancelled" },
+  { key: "all", statuses: "" },
+] as const;
+type LoanTab = (typeof LOAN_TABS)[number]["key"];
+
 const LoanManagement: React.FC = () => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -68,14 +80,33 @@ const LoanManagement: React.FC = () => {
   const [loanInstallments, setLoanInstallments] = useState(12);
   const [loanAmortType, setLoanAmortType] = useState<AmortizationType>("french");
 
-  const { data: loans, isLoading } = useQuery({
-    queryKey: ["admin-pending-loans"],
-    queryFn: adminGetPendingLoans,
+  const [tab, setTab] = useState<LoanTab>("pending");
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
+  const statuses = LOAN_TABS.find((x) => x.key === tab)!.statuses;
+
+  const { data: loansPage, isLoading } = useQuery({
+    queryKey: ["admin-loans", statuses, page, pageSize],
+    queryFn: () => adminListLoans(statuses, page * pageSize, pageSize),
+    placeholderData: keepPreviousData,
   });
+  // How many loans each tab holds, for its label.
+  const tabCounts = useQueries({
+    queries: LOAN_TABS.map((x) => ({
+      queryKey: ["admin-loans", x.statuses, "count"],
+      queryFn: () => adminListLoans(x.statuses, 0, 1),
+      select: (r: { total: number }) => r.total,
+    })),
+  });
+
+  const changeTab = (next: LoanTab) => {
+    setTab(next);
+    setPage(0);
+  };
 
   const mutationOptions = (successMsg: string, errorMsg: string) => ({
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin-pending-loans"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-loans"] });
       setConfirmAction(null);
       showSuccess(successMsg);
     },
@@ -93,7 +124,7 @@ const LoanManagement: React.FC = () => {
   const createLoanMutation = useMutation({
     mutationFn: adminCreateLoan,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin-pending-loans"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-loans"] });
       handleCloseCreate();
       showSuccess(t("admin.loanCreated"));
     },
@@ -105,7 +136,7 @@ const LoanManagement: React.FC = () => {
   const createWithdrawalMutation = useMutation({
     mutationFn: adminCreateWithdrawal,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin-pending-loans"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-loans"] });
       handleCloseCreate();
       showSuccess(t("admin.withdrawalCreated"));
     },
@@ -224,7 +255,16 @@ const LoanManagement: React.FC = () => {
     {
       id: "status",
       label: t("common.status"),
-      render: (row) => <StatusBadge status={row.status} />,
+      render: (row) => (
+        <Box display="flex" gap={0.5} alignItems="center">
+          <StatusBadge status={row.status} />
+          {row.partnerManaged && (
+            <Tooltip title={t("admin.odooLoanHint")}>
+              <Chip label="Odoo" size="small" variant="outlined" color="info" />
+            </Tooltip>
+          )}
+        </Box>
+      ),
     },
     {
       id: "createdAt",
@@ -255,7 +295,12 @@ const LoanManagement: React.FC = () => {
               {t("admin.disburse")}
             </Button>
           )}
-          {(row.status === "active" || row.status === "disbursed") && (
+          {row.partnerManaged && (
+            <Typography variant="caption" color="text.secondary">
+              {t("admin.odooLoanManaged")}
+            </Typography>
+          )}
+          {!row.partnerManaged && (row.status === "active" || row.status === "disbursed") && (
             <>
               <Button size="small" variant="outlined" color="warning" startIcon={<PrepayIcon />}
                 onClick={() => setConfirmAction({ type: "prepay", loan: row })}>
@@ -287,16 +332,37 @@ const LoanManagement: React.FC = () => {
           </Button>
         </Box>
       </Box>
-      <Typography variant="body1" color="text.secondary" mb={3}>
-        {t("admin.pendingAction")}
+      <Typography variant="body1" color="text.secondary" mb={2}>
+        {t("admin.loanListHint")}
       </Typography>
+
+      <Tabs value={tab} onChange={(_, v: LoanTab) => changeTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}>
+        {LOAN_TABS.map((x, i) => {
+          const count = tabCounts[i].data;
+          return (
+            <Tab
+              key={x.key}
+              value={x.key}
+              label={count === undefined ? t(`admin.loanTabs.${x.key}`) : `${t(`admin.loanTabs.${x.key}`)} (${count})`}
+            />
+          );
+        })}
+      </Tabs>
 
       <DataTable
         columns={columns}
-        rows={loans || []}
+        rows={loansPage?.data || []}
         loading={isLoading}
         keyExtractor={(row) => row.id}
-        emptyMessage={t("admin.noPendingLoans")}
+        emptyMessage={t(`admin.loanTabsEmpty.${tab}`)}
+        total={loansPage?.total ?? 0}
+        page={page}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setPage(0);
+        }}
       />
 
       {/* Create Loan Dialog */}

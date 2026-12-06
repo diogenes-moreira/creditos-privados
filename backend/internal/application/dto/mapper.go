@@ -126,6 +126,7 @@ func ToLoanResponse(l *model.Loan) LoanResponse {
 		NumInstallments:  l.NumInstallments,
 		AmortizationType: string(l.AmortizationType),
 		Status:           string(l.Status),
+		PartnerManaged:   l.PartnerManaged(),
 		TotalPaid:        l.TotalPaid().StringFixed(2),
 		TotalRemaining:   l.TotalRemaining().StringFixed(2),
 		CreatedAt:        l.CreatedAt.Format("2006-01-02T15:04:05Z"),

@@ -266,10 +266,12 @@ export const adminCreateWithdrawal = async (data: { clientId: string; creditLine
   return res.data;
 };
 
-export const adminGetPendingLoans = async (): Promise<Loan[]> => {
-  const res = await apiClient.get("/admin/loans/pending");
-  return res.data.data || res.data;
+/** The back office's loans, newest first; `status` is a comma-separated filter ("" lists all). */
+export const adminListLoans = async (status: string, offset = 0, limit = 20): Promise<PaginatedResponse<Loan>> => {
+  const res = await apiClient.get("/admin/loans", { params: { status: status || undefined, offset, limit } });
+  return res.data;
 };
+
 
 export const adminApproveLoan = async (id: string): Promise<Loan> => {
   const res = await apiClient.post(`/admin/loans/${id}/approve`);

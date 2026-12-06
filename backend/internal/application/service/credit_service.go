@@ -498,6 +498,21 @@ func (s *CreditService) GetLoanDetail(ctx context.Context, loanID uuid.UUID) (*m
 	return s.loanRepo.FindByIDWithInstallments(ctx, loanID)
 }
 
+// ListLoans is the back office's list of loans: those with any of the
+// statuses, or all of them when none is given, newest first.
+func (s *CreditService) ListLoans(ctx context.Context, statuses []model.LoanStatus, offset, limit int) ([]model.Loan, int64, error) {
+	if limit <= 0 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	return s.loanRepo.FindAll(ctx, statuses, offset, limit)
+}
+
 func (s *CreditService) GetLoansByStatus(ctx context.Context, status model.LoanStatus, offset, limit int) ([]model.Loan, int64, error) {
 	if limit <= 0 {
 		limit = 20

@@ -293,7 +293,6 @@
   },
   "admin": {
     "loanManagement": "Loan management",
-    "pendingAction": "Loans pending administrative action",
     "approveLoan": "Approve loan",
     "disburseLoan": "Disburse loan",
     "cancelLoan": "Cancel loan",
@@ -308,7 +307,6 @@
     "clientNotFound": "Client not found",
     "personalInfo": "Personal information",
     "registrationDate": "Registration date",
-    "noPendingLoans": "No pending loans",
     "processError": "Error processing action",
     "loanApproved": "Loan approved",
     "loanDisbursed": "Loan disbursed",
@@ -381,7 +379,22 @@
     "editClient": "Edit client",
     "clientUpdated": "Client data updated",
     "clientUpdateError": "Error updating client data",
-    "clientDetailRiskTab": "Risk"
+    "clientDetailRiskTab": "Risk",
+    "loanListHint": "Every loan, newest first. Those that follow an Odoo invoice are managed from the CuppoGan portfolio.",
+    "odooLoanHint": "Follows a CuppoGan invoice in Odoo: its payments are registered in the CuppoGan portfolio",
+    "odooLoanManaged": "Managed in the CuppoGan portfolio",
+    "loanTabs": {
+      "pending": "To approve or disburse",
+      "active": "Active",
+      "closed": "Closed",
+      "all": "All"
+    },
+    "loanTabsEmpty": {
+      "pending": "No pending loans",
+      "active": "No active loans",
+      "closed": "No closed loans",
+      "all": "No loans"
+    }
   },
   "profile": {
     "title": "My profile",

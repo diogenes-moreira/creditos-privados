@@ -63,6 +63,24 @@ func (r *LoanRepository) FindByStatus(ctx context.Context, status model.LoanStat
 	return loans, total, nil
 }
 
+func (r *LoanRepository) FindAll(ctx context.Context, statuses []model.LoanStatus, offset, limit int) ([]model.Loan, int64, error) {
+	var loans []model.Loan
+	var total int64
+	base := r.db.WithContext(ctx).Model(&model.Loan{})
+	if len(statuses) > 0 {
+		base = base.Where("status IN ?", statuses)
+	}
+	if err := base.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	if err := base.Preload("Client").Preload("Installments", func(db *gorm.DB) *gorm.DB {
+		return db.Order("number ASC")
+	}).Offset(offset).Limit(limit).Order("created_at DESC").Find(&loans).Error; err != nil {
+		return nil, 0, err
+	}
+	return loans, total, nil
+}
+
 func (r *LoanRepository) FindActive(ctx context.Context, offset, limit int) ([]model.Loan, int64, error) {
 	return r.FindByStatus(ctx, model.LoanActive, offset, limit)
 }

@@ -1357,6 +1357,11 @@ definitions:
         type: string
       numInstallments:
         type: integer
+      partnerManaged:
+        description: |-
+          PartnerManaged marks a loan that mirrors a quota invoice in Odoo: its
+          payments, prepayment and cancellation go through the CuppoGan portfolio.
+        type: boolean
       principal:
         type: string
       status:
@@ -4140,6 +4145,45 @@ paths:
       tags:
       - Admin Livestock Quota
   /admin/loans:
+    get:
+      description: The back office's list of loans, newest first, optionally filtered
+        by status
+      parameters:
+      - description: Comma-separated statuses (quoted, pending, approved, active,
+          completed, cancelled, defaulted); empty lists all
+        in: query
+        name: status
+        type: string
+      - default: 0
+        description: Pagination offset
+        in: query
+        name: offset
+        type: integer
+      - default: 20
+        description: Pagination limit (max 100)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.PaginatedResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List loans
+      tags:
+      - Loans
     post:
       consumes:
       - application/json

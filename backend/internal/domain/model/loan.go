@@ -3,6 +3,8 @@ package model
 import (
 	"fmt"
 	"math"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -28,6 +30,29 @@ const (
 	LoanCancelled LoanStatus = "cancelled"
 	LoanDefaulted LoanStatus = "defaulted"
 )
+
+// LoanStatuses are every status a loan can have, in its life's order.
+var LoanStatuses = []LoanStatus{LoanQuoted, LoanPending, LoanApproved, LoanActive, LoanCompleted, LoanCancelled, LoanDefaulted}
+
+// ParseLoanStatuses reads a comma-separated list of statuses ("active,pending")
+// as a filter. Blank entries are ignored and an empty list means no filter;
+// an unknown status is an error.
+func ParseLoanStatuses(list string) ([]LoanStatus, error) {
+	var out []LoanStatus
+	for _, raw := range strings.Split(list, ",") {
+		name := strings.ToLower(strings.TrimSpace(raw))
+		if name == "" {
+			continue
+		}
+		if !slices.Contains(LoanStatuses, LoanStatus(name)) {
+			return nil, fmt.Errorf("unknown loan status %q", name)
+		}
+		if !slices.Contains(out, LoanStatus(name)) {
+			out = append(out, LoanStatus(name))
+		}
+	}
+	return out, nil
+}
 
 // Loan is a disbursed credit with an amortization schedule. InterestRate is an
 // annual percentage: 45 means 45% per year.
