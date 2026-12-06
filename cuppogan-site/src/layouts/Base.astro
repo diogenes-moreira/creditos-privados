@@ -1,26 +1,36 @@
 ---
-import { contact, tracking, whatsappLink } from "../site";
+import { contact, experiment, tracking, whatsappLink, type VariantKey } from "../site";
 
 interface Props {
   title: string;
   description: string;
+  /** A/B test variant of the landing: tags the WhatsApp links and the ad events. */
+  variant?: VariantKey;
 }
 
-const { title, description } = Astro.props;
-const canonical = new URL(Astro.url.pathname, Astro.site).toString();
+const { title, description, variant } = Astro.props;
+// A variant page is a copy of the home page for the ads: not indexed, with the
+// home page as canonical, and its links stay on the variant.
+const home = variant ? `/${variant}` : "/";
+// The build writes files (index.html, terminos.html): the canonical URL is the
+// clean one nginx serves.
+const cleanPath = Astro.url.pathname.replace(/(index)?\.html$/, "");
+const canonical = new URL(variant ? "/" : cleanPath, Astro.site).toString();
+const experimentName = variant ? experiment.name : "";
 const year = new Date().getFullYear();
 const { metaPixelId, googleTagIds, googleAdsLeadConversion } = tracking;
 const hasTracking = Boolean(metaPixelId) || googleTagIds.length > 0;
 ---
 
 <!doctype html>
-<html lang="es-CO">
+<html lang="es-CO" data-variant={variant} data-experiment={experimentName || undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {variant && <meta name="robots" content="noindex, follow" />}
     <link rel="icon" href="/brand/cuppogan-sun.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -52,12 +62,14 @@ const hasTracking = Boolean(metaPixelId) || googleTagIds.length > 0;
     }
     {
       googleTagIds.length > 0 && (
-        <script is:inline define:vars={{ googleTagIds }}>
+        <script is:inline define:vars={{ googleTagIds, variant: variant ?? "", experimentName }}>
           window.dataLayer = window.dataLayer || [];
           window.gtag = function () {
             dataLayer.push(arguments);
           };
           gtag("js", new Date());
+          // Every event of a variant page, the page view included, carries it.
+          if (variant) gtag("set", { experiment: experimentName, variant });
           googleTagIds.forEach((id) => gtag("config", id));
         </script>
       )
@@ -94,9 +106,10 @@ const hasTracking = Boolean(metaPixelId) || googleTagIds.length > 0;
             const link = event.target.closest && event.target.closest('a[href^="https://wa.me/"]');
             if (!link) return;
             const placement = link.dataset.placement || "page";
-            if (window.fbq) fbq("track", "Contact", { content_name: placement });
+            const variant = document.documentElement.dataset.variant || "home";
+            if (window.fbq) fbq("track", "Contact", { content_name: placement, variant });
             if (window.gtag) {
-              gtag("event", "generate_lead", { method: "whatsapp", placement });
+              gtag("event", "generate_lead", { method: "whatsapp", placement, variant });
               if (googleAdsLeadConversion) gtag("event", "conversion", { send_to: googleAdsLeadConversion });
             }
           });
@@ -109,16 +122,16 @@ const hasTracking = Boolean(metaPixelId) || googleTagIds.length > 0;
 
     <header class="site-header">
       <div class="container header-row">
-        <a href="/" class="logo" aria-label="CuppoGan, inicio">
+        <a href={home} class="logo" aria-label="CuppoGan, inicio">
           <img src="/brand/cuppogan-logo-color.svg" alt="CuppoGan" width="150" height="40" />
         </a>
         <nav aria-label="Principal" class="nav">
-          <a href="/#como-funciona">Cómo funciona</a>
-          <a href="/#ejemplo">Ejemplo</a>
-          <a href="/#requisitos">Requisitos</a>
-          <a href="/#preguntas">Preguntas</a>
+          <a href={`${home}#como-funciona`}>Cómo funciona</a>
+          <a href={`${home}#ejemplo`}>Ejemplo</a>
+          <a href={`${home}#requisitos`}>Requisitos</a>
+          <a href={`${home}#preguntas`}>Preguntas</a>
         </nav>
-        <a class="btn btn-primary btn-sm" href={whatsappLink()} rel="noopener" data-placement="header"
+        <a class="btn btn-primary btn-sm" href={whatsappLink(variant)} rel="noopener" data-placement="header"
           ><span class="long">Escribir por </span>WhatsApp</a
         >
       </div>
@@ -141,7 +154,7 @@ const hasTracking = Boolean(metaPixelId) || googleTagIds.length > 0;
           <h2 class="footer-title">Contacto</h2>
           <ul class="footer-list">
             <li><a href={`mailto:${contact.email}`}>{contact.email}</a></li>
-            <li>WhatsApp oficial: <a href={whatsappLink()} rel="noopener" data-placement="footer">{contact.whatsappDisplay}</a></li>
+            <li>WhatsApp oficial: <a href={whatsappLink(variant)} rel="noopener" data-placement="footer">{contact.whatsappDisplay}</a></li>
             <li>{contact.address}</li>
           </ul>
         </div>
