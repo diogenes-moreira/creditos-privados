@@ -1,9 +1,11 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/diogenes-moreira/creditos/backend/internal/application/dto"
 	"github.com/diogenes-moreira/creditos/backend/internal/application/service"
@@ -48,6 +50,25 @@ func (h *LivestockQuotaHandler) Assess(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, dto.ToLivestockQuotaResponse(outcome.Record, outcome.Assessment, outcome.Tier))
+}
+
+// RegistryHealth godoc
+// @Summary Whether the RUV answers
+// @Description Asks Fedegán's registry for a new token, querying no record. 200 when it answers, 503 when not.
+// @Tags livestock-quotas
+// @Produce json
+// @Success 200 {object} map[string]string
+// @Failure 503 {object} map[string]string
+// @Security ServiceKey
+// @Router /livestock-quotas/registry/health [get]
+func (h *LivestockQuotaHandler) RegistryHealth(c *gin.Context) {
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 20*time.Second)
+	defer cancel()
+	if err := h.service.RegistryHealth(ctx); err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"ruv": "down", "error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ruv": "up"})
 }
 
 // AssessFromRegistryForPartner godoc

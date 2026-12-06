@@ -246,6 +246,7 @@ func (r *Router) setupRoutes(jwtSecret string) {
 		cuppogan := middleware.RequireServiceKey("cuppogan", r.partners.CuppoganAPIKey)
 		api.POST("/livestock-quotas", cuppogan, livestockQuotaHandler.Assess)
 		api.POST("/livestock-quotas/registry", cuppogan, livestockQuotaHandler.AssessFromRegistryForPartner)
+		api.GET("/livestock-quotas/registry/health", cuppogan, livestockQuotaHandler.RegistryHealth)
 		api.POST("/livestock-quotas/activations", cuppogan, livestockCreditLineHandler.RegisterActivation)
 	} else {
 		log.Println("CUPPOGAN_API_KEY not set: POST /livestock-quotas, /livestock-quotas/registry and /livestock-quotas/activations disabled")

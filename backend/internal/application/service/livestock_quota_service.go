@@ -186,6 +186,19 @@ func (s *LivestockQuotaService) WithRegistry(registry port.RUVClient) *Livestock
 	return s
 }
 
+// RegistryHealth tells whether the RUV answers (a fresh token, no record is
+// queried). ErrRegistryUnavailable when no registry is configured; nil when
+// the configured one cannot be pinged.
+func (s *LivestockQuotaService) RegistryHealth(ctx context.Context) error {
+	if s.registry == nil {
+		return ErrRegistryUnavailable
+	}
+	if checker, ok := s.registry.(port.RUVHealthChecker); ok {
+		return checker.Ping(ctx)
+	}
+	return nil
+}
+
 // ErrNotInRegistry means the RUV holds no record for that national ID. It is a
 // normal outcome, not a failure: most of the target population is not
 // registered yet.

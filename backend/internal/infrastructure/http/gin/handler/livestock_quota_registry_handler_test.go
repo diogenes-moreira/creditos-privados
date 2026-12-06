@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -298,6 +299,36 @@ func TestACompanysNITGetsTheSameTiers(t *testing.T) {
 	require.NotNil(t, resp.Assessment.Tier)
 	assert.NotEqual(t, "notEligible", resp.Assessment.Tier.Code)
 	assert.Equal(t, []string{"NIT|900123456"}, ruv.asked)
+}
+
+type pingingRUV struct {
+	fakeRUV
+	err error
+}
+
+func (p *pingingRUV) Ping(context.Context) error { return p.err }
+
+func TestRegistryHealthPingsTheRUVWithoutQueryingAnyone(t *testing.T) {
+	health := func(ruv port.RUVClient, key string) *httptest.ResponseRecorder {
+		gin.SetMode(gin.TestMode)
+		r := gin.New()
+		s := service.NewLivestockQuotaService(&memoryLivestockQuotaRepo{}, "COP").WithRegistry(ruv)
+		r.GET("/livestock-quotas/registry/health", middleware.RequireServiceKey("cuppogan", testServiceKey),
+			handler.NewLivestockQuotaHandler(s).RegistryHealth)
+		req := httptest.NewRequest(http.MethodGet, "/livestock-quotas/registry/health", nil)
+		req.Header.Set("X-API-Key", key)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+	up := &pingingRUV{}
+	assert.Equal(t, http.StatusOK, health(up, testServiceKey).Code)
+	assert.Empty(t, up.asked, "no record is queried")
+	down := &pingingRUV{err: errors.New("ruv: requesting token: connection reset")}
+	w := health(down, testServiceKey)
+	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
+	assert.Contains(t, w.Body.String(), "connection reset")
+	assert.Equal(t, http.StatusUnauthorized, health(up, "wrong").Code)
 }
 
 func TestAdvisorLookupIsNotReachableByGet(t *testing.T) {
