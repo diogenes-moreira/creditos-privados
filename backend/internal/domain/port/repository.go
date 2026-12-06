@@ -72,6 +72,9 @@ type LoanRepository interface {
 	FindByClientID(ctx context.Context, clientID uuid.UUID, offset, limit int) ([]model.Loan, int64, error)
 	FindByStatus(ctx context.Context, status model.LoanStatus, offset, limit int) ([]model.Loan, int64, error)
 	FindActive(ctx context.Context, offset, limit int) ([]model.Loan, int64, error)
+	// FindAll lists the loans with any of the statuses (all of them when none
+	// is given), newest first, with their client and installments.
+	FindAll(ctx context.Context, statuses []model.LoanStatus, offset, limit int) ([]model.Loan, int64, error)
 	Update(ctx context.Context, loan *model.Loan) error
 }
 

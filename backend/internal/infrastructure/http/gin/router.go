@@ -354,6 +354,7 @@ func (r *Router) setupRoutes(jwtSecret string) {
 
 		adminRoutes.POST("/loans", loanHandler.AdminCreateLoan)
 		adminRoutes.POST("/loans/withdrawal", loanHandler.AdminCreateWithdrawal)
+		adminRoutes.GET("/loans", loanHandler.ListLoans)
 		adminRoutes.GET("/loans/pending", loanHandler.GetPendingLoans)
 		adminRoutes.POST("/loans/:id/approve", loanHandler.ApproveLoan)
 		adminRoutes.POST("/loans/:id/disburse", loanHandler.DisburseLoan)

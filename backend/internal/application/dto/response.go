@@ -84,15 +84,18 @@ type CancellationSettlementResponse struct {
 }
 
 type LoanResponse struct {
-	ID                     string                          `json:"id"`
-	ClientID               string                          `json:"clientId"`
-	ClientName             string                          `json:"clientName,omitempty"`
-	CreditLineID           string                          `json:"creditLineId"`
-	Principal              string                          `json:"principal"`
-	InterestRate           string                          `json:"interestRate"`
-	NumInstallments        int                             `json:"numInstallments"`
-	AmortizationType       string                          `json:"amortizationType"`
-	Status                 string                          `json:"status"`
+	ID               string `json:"id"`
+	ClientID         string `json:"clientId"`
+	ClientName       string `json:"clientName,omitempty"`
+	CreditLineID     string `json:"creditLineId"`
+	Principal        string `json:"principal"`
+	InterestRate     string `json:"interestRate"`
+	NumInstallments  int    `json:"numInstallments"`
+	AmortizationType string `json:"amortizationType"`
+	Status           string `json:"status"`
+	// PartnerManaged marks a loan that mirrors a quota invoice in Odoo: its
+	// payments, prepayment and cancellation go through the CuppoGan portfolio.
+	PartnerManaged         bool                            `json:"partnerManaged,omitempty"`
 	DisbursedAt            *string                         `json:"disbursedAt,omitempty"`
 	TotalPaid              string                          `json:"totalPaid"`
 	TotalRemaining         string                          `json:"totalRemaining"`

@@ -293,7 +293,6 @@
   },
   "admin": {
     "loanManagement": "Gestión de préstamos",
-    "pendingAction": "Préstamos pendientes de acción administrativa",
     "approveLoan": "Aprobar préstamo",
     "disburseLoan": "Desembolsar préstamo",
     "cancelLoan": "Cancelar préstamo",
@@ -308,7 +307,6 @@
     "clientNotFound": "Cliente no encontrado",
     "personalInfo": "Información personal",
     "registrationDate": "Fecha de registro",
-    "noPendingLoans": "No hay préstamos pendientes",
     "processError": "Error al procesar la acción",
     "loanApproved": "Préstamo aprobado",
     "loanDisbursed": "Préstamo desembolsado",
@@ -381,7 +379,22 @@
     "editClient": "Editar cliente",
     "clientUpdated": "Datos del cliente actualizados",
     "clientUpdateError": "Error al actualizar datos del cliente",
-    "clientDetailRiskTab": "Riesgo"
+    "clientDetailRiskTab": "Riesgo",
+    "loanListHint": "Todos los préstamos, del más nuevo al más antiguo. Los que siguen una factura de Odoo se gestionan desde la cartera CuppoGan.",
+    "odooLoanHint": "Sigue una factura CuppoGan de Odoo: sus pagos se registran en la cartera CuppoGan",
+    "odooLoanManaged": "Se gestiona en la cartera CuppoGan",
+    "loanTabs": {
+      "pending": "Por aprobar o desembolsar",
+      "active": "Activos",
+      "closed": "Finalizados",
+      "all": "Todos"
+    },
+    "loanTabsEmpty": {
+      "pending": "No hay préstamos pendientes",
+      "active": "No hay préstamos activos",
+      "closed": "No hay préstamos finalizados",
+      "all": "No hay préstamos"
+    }
   },
   "profile": {
     "title": "Mi perfil",
