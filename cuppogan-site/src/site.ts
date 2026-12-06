@@ -65,5 +65,6 @@ export const tracking = {
   // Ads hands out as container GTM-T8PTT7FL: that container only holds this
   // destination.
   googleTagIds: ["AW-18617987402"] as string[],
-  googleAdsLeadConversion: "",
+  // The "Contact" conversion action (Goals > Conversions in Google Ads).
+  googleAdsLeadConversion: "AW-18617987402/cuBZCIW9vMYdEMri361F",
 };
