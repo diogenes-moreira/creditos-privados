@@ -20,6 +20,8 @@ const experimentName = variant ? experiment.name : "";
 const year = new Date().getFullYear();
 const { metaPixelId, googleTagIds, googleAdsLeadConversion } = tracking;
 const hasTracking = Boolean(metaPixelId) || googleTagIds.length > 0;
+// Who sets the cookies the visitor is asked about, as the notice names them.
+const trackingProviders = [googleTagIds.length > 0 && "Google", metaPixelId && "Meta"].filter(Boolean).join(" y ");
 ---
 
 <!doctype html>
@@ -56,45 +58,95 @@ const hasTracking = Boolean(metaPixelId) || googleTagIds.length > 0;
     />
 
     {
-      googleTagIds.length > 0 && (
-        <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${googleTagIds[0]}`} />
-      )
-    }
-    {
-      googleTagIds.length > 0 && (
-        <script is:inline define:vars={{ googleTagIds, variant: variant ?? "", experimentName }}>
-          window.dataLayer = window.dataLayer || [];
-          window.gtag = function () {
-            dataLayer.push(arguments);
+      hasTracking && (
+        <script is:inline define:vars={{ googleTagIds, metaPixelId, variant: variant ?? "", experimentName }}>
+          // The measurement and ad tags load only after the visitor accepts them
+          // (privacy policy, cookies section). The choice is kept for a year; a
+          // refusal is remembered and the page works the same.
+          const KEY = "cuppogan-cookies";
+          const MAX_AGE = 365 * 24 * 60 * 60 * 1000;
+          const TRACKING_COOKIES = /^(_ga|_gid|_gcl|_fbp|_fbc)/;
+          let loaded = false;
+
+          const read = () => {
+            try {
+              const saved = JSON.parse(localStorage.getItem(KEY));
+              return saved && Date.now() - saved.at < MAX_AGE ? saved.choice : null;
+            } catch {
+              return null;
+            }
           };
-          gtag("js", new Date());
-          // Every event of a variant page, the page view included, carries it.
-          if (variant) gtag("set", { experiment: experimentName, variant });
-          googleTagIds.forEach((id) => gtag("config", id));
-        </script>
-      )
-    }
-    {
-      metaPixelId && (
-        <script is:inline define:vars={{ metaPixelId }}>
-          !(function (f, b, e, v, n, t, s) {
-            if (f.fbq) return;
-            n = f.fbq = function () {
-              n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
-            };
-            if (!f._fbq) f._fbq = n;
-            n.push = n;
-            n.loaded = !0;
-            n.version = "2.0";
-            n.queue = [];
-            t = b.createElement(e);
-            t.async = !0;
-            t.src = v;
-            s = b.getElementsByTagName(e)[0];
-            s.parentNode.insertBefore(t, s);
-          })(window, document, "script", "https://connect.facebook.net/en_US/fbevents.js");
-          fbq("init", metaPixelId);
-          fbq("track", "PageView");
+
+          const load = () => {
+            if (loaded) return;
+            loaded = true;
+            if (googleTagIds.length > 0) {
+              const tag = document.createElement("script");
+              tag.async = true;
+              tag.src = `https://www.googletagmanager.com/gtag/js?id=${googleTagIds[0]}`;
+              document.head.appendChild(tag);
+              window.dataLayer = window.dataLayer || [];
+              window.gtag = function () {
+                dataLayer.push(arguments);
+              };
+              gtag("js", new Date());
+              // Every event of a variant page, the page view included, carries it.
+              if (variant) gtag("set", { experiment: experimentName, variant });
+              googleTagIds.forEach((id) => gtag("config", id));
+            }
+            if (metaPixelId) {
+              !(function (f, b, e, v, n, t, s) {
+                if (f.fbq) return;
+                n = f.fbq = function () {
+                  n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
+                };
+                if (!f._fbq) f._fbq = n;
+                n.push = n;
+                n.loaded = !0;
+                n.version = "2.0";
+                n.queue = [];
+                t = b.createElement(e);
+                t.async = !0;
+                t.src = v;
+                s = b.getElementsByTagName(e)[0];
+                s.parentNode.insertBefore(t, s);
+              })(window, document, "script", "https://connect.facebook.net/en_US/fbevents.js");
+              fbq("init", metaPixelId);
+              fbq("track", "PageView");
+            }
+          };
+
+          // Removes the tags' cookies, on this host and on the parent domain
+          // they are written to.
+          const clearCookies = () => {
+            const parts = location.hostname.split(".");
+            const domains = ["", location.hostname, "." + parts.slice(-2).join("."), "." + parts.slice(-3).join(".")];
+            document.cookie.split(";").forEach((pair) => {
+              const name = pair.split("=")[0].trim();
+              if (!TRACKING_COOKIES.test(name)) return;
+              domains.forEach((domain) => {
+                document.cookie = `${name}=; Max-Age=0; path=/${domain ? `; domain=${domain}` : ""}`;
+              });
+            });
+          };
+
+          window.cuppoganConsent = {
+            get: read,
+            set(choice) {
+              try {
+                localStorage.setItem(KEY, JSON.stringify({ choice, at: Date.now() }));
+              } catch {}
+              if (choice === "granted") {
+                load();
+              } else {
+                clearCookies();
+                // Tags already running cannot be unloaded: reload without them.
+                if (loaded) location.reload();
+              }
+            },
+          };
+
+          if (read() === "granted") load();
         </script>
       )
     }
@@ -164,6 +216,15 @@ const hasTracking = Boolean(metaPixelId) || googleTagIds.length > 0;
             <li><a href="/terminos">Términos y Condiciones</a></li>
             <li><a href="/privacidad">Política de Tratamiento de Datos</a></li>
             <li><a href="https://www.sic.gov.co" rel="noopener">Superintendencia de Industria y Comercio</a></li>
+            {
+              hasTracking && (
+                <li>
+                  <button type="button" class="link-button" data-consent-open>
+                    Preferencias de cookies
+                  </button>
+                </li>
+              )
+            }
           </ul>
         </div>
       </div>
@@ -172,6 +233,55 @@ const hasTracking = Boolean(metaPixelId) || googleTagIds.length > 0;
         <span>TVGAN nunca le pedirá claves ni pagos en cuentas que no sean de su titularidad.</span>
       </div>
     </footer>
+
+    {
+      hasTracking && (
+        <div class="consent" id="consent" role="region" aria-label="Preferencias de cookies" hidden>
+          <div class="container consent-row">
+            <p>
+              Usamos cookies de {trackingProviders} para medir las visitas y saber si usted llegó por un anuncio. Puede
+              aceptarlas o rechazarlas: la página funciona igual. <a href="/privacidad">Más información</a>
+            </p>
+            <div class="consent-actions">
+              <button type="button" class="consent-btn" data-consent="denied">Rechazar</button>
+              <button type="button" class="consent-btn" data-consent="granted">Aceptar</button>
+            </div>
+          </div>
+        </div>
+      )
+    }
+    {
+      hasTracking && (
+        <script is:inline>
+          // The cookie notice: shown until the visitor chooses, and again from
+          // "Preferencias de cookies" in the footer. Both buttons weigh the same.
+          (() => {
+            const notice = document.getElementById("consent");
+            const show = () => {
+              notice.hidden = false;
+              document.body.style.paddingBottom = `${notice.offsetHeight}px`;
+            };
+            const hide = () => {
+              notice.hidden = true;
+              document.body.style.paddingBottom = "";
+            };
+            notice.addEventListener("click", (event) => {
+              const button = event.target.closest("[data-consent]");
+              if (!button) return;
+              window.cuppoganConsent.set(button.dataset.consent);
+              hide();
+            });
+            document.querySelectorAll("[data-consent-open]").forEach((link) =>
+              link.addEventListener("click", () => {
+                show();
+                notice.querySelector("[data-consent]").focus();
+              }),
+            );
+            if (!window.cuppoganConsent.get()) show();
+          })();
+        </script>
+      )
+    }
   </body>
 </html>
 
@@ -383,7 +493,79 @@ const hasTracking = Boolean(metaPixelId) || googleTagIds.length > 0;
     color: rgba(255, 255, 255, 0.65);
     font-size: 0.85rem;
   }
+  .link-button {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    color: #fff;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  /* Cookie notice: a bar at the bottom that does not block the page. */
+  .consent {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 60;
+    background: var(--ink);
+    color: #fff;
+    border-top: 4px solid var(--sun);
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.18);
+  }
+  .consent[hidden] {
+    display: none;
+  }
+  .consent-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 28px;
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
+  .consent p {
+    margin: 0;
+    font-size: 0.92rem;
+    line-height: 1.5;
+    max-width: 70ch;
+  }
+  .consent a {
+    color: var(--sun);
+  }
+  .consent-actions {
+    display: flex;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .consent-btn {
+    font: inherit;
+    font-weight: 700;
+    font-size: 0.92rem;
+    min-width: 112px;
+    padding: 10px 18px;
+    border-radius: 8px;
+    border: 1.5px solid #fff;
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .consent-btn:hover {
+    background: var(--sun-soft);
+  }
+  .consent-btn:focus-visible {
+    outline: 3px solid var(--sun);
+    outline-offset: 2px;
+  }
+
   @media (max-width: 760px) {
+    .consent-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .consent-actions > * {
+      flex: 1;
+    }
     .footer-grid {
       grid-template-columns: 1fr;
       gap: 28px;
